@@ -1,0 +1,218 @@
+---
+title: "test"
+format: html
+editor: visual
+---
+
+## Quarto
+
+Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+
+## Running Code
+
+When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+
+```{r}
+1 + 1
+```
+
+You can add options to executable code like this
+
+```{r}
+#| echo: false
+2 * 2
+```
+
+The `echo: false` option disables the printing of code (only output is displayed).
+
+```{r}
+numbers <- c(2,3,4)
+numbers
+
+mean(numbers)
+```
+
+```{r demo-tibble}
+  tibble::tibble(
+  speaker  = c("S01", "S02", "S03", "S04", "S05"),
+  age      = c(23, 45, 67, 34, 29),
+  register = c("spoken", "written", "spoken", "spoken", "written"),
+  tokens   = c(1203, 847, 2104, 1567, 923)
+) -> speakers
+
+  speakers
+```
+
+package::function( )
+
+str() - structure
+
+```{r demo-inspect}
+str(speakers)
+dplyr::glimpse(speakers)
+summary(speakers)
+head(speakers, 3)
+```
+
+read excel
+
+```{r import-xlsx}
+testdat_xlsx <- readxl::read_excel(here::here("data/testdat.xlsx"))
+dplyr::glimpse(testdat_xlsx)
+str(testdat_xlsx)
+```
+
+glimpse - to read data
+
+```{r import-rda}
+testdat_rda <- base::readRDS(here::here("data", "testdat.rda"))
+dplyr::glimpse(testdat_rda)
+```
+
+```{r import-txt}
+testdat_txt <- read.delim(here::here("data", "testdat.txt"), sep = "\t")
+dplyr::glimpse(testdat_txt)
+```
+
+```{r import-delim-example, eval=FALSE}
+# For a semicolon-separated file:
+readr::read_delim(here::here("data", "testdat.txt"), delim = ";")
+```
+
+\n - line break
+
+\t - tab
+
+```{r make-samples}
+dir.create(here::here("data", "samples"), showWarnings = FALSE)
+
+writeLines("The cat sat on the mat.",
+           here::here("data", "samples", "doc1.txt"))
+writeLines("The dog chased the cat.",
+           here::here("data", "samples", "doc2.txt"))
+writeLines("A mouse ran across the floor.",
+           here::here("data", "samples", "doc3.txt"))
+writeLines("This is my corpus data.",
+           here::here("data", "samples", "doc4.txt"))
+```
+
+```{r list-samples}
+corpus_files <- list.files(
+  here::here("data", "samples"),
+  pattern    = "\\.txt$",
+  full.names = TRUE
+)
+
+corpus_files
+```
+
+```{r read-many}
+corpus_texts <- corpus_files |>
+  purrr::map_chr(~ paste(readLines(.x), collapse = " "))
+
+names(corpus_texts) <- basename(corpus_files)
+corpus_texts
+```
+
+\|\> take this and then do something else
+
+```{r corpus-tibble}
+corpus_tbl <- tibble::tibble(
+  file = basename(corpus_files),
+  text = corpus_texts
+)
+
+corpus_tbl
+```
+
+```{r ex-3-2, eval=FALSE}
+# 1. List all .rda files in data/
+rda_files <- list.files(
+  here::here("data"),
+  pattern    = "\\.rda$",
+  full.names = TRUE
+)
+
+rda_files
+
+# 2. Read each file with readRDS and store in a list
+rda_contents <- 
+  rda_texts <- rda_files |>
+  purrr::map_chr(~ paste(readLines(.x), collapse = " "))
+
+str(rda_contents)
+
+names(rda_contents) <- basename(rda_files)
+
+# 3. Name each element after its source file (without the .rda extension)
+names(rda_contents) <- tools::file_path_sans_ext(basename(___))
+
+# Preview: class of each loaded object
+purrr::map(rda_contents, class)
+```
+
+regular expressions
+
+\^L - look for all the strings start with "L"
+
+\$ - end of ...
+
+\\\\.rda\$ - means everything ends with "rda"
+
+\\\\. - means the pattern is ".rda"
+
+readRDS - for ".rda" files
+
+readxl -for ".xlsx" files
+
+```{r load-pvd}
+pdat <- base::readRDS(here::here("data", "pvd.rda"))
+dplyr::glimpse(pdat)
+```
+
+rewrite pdat
+
+```{r factorise}
+pdat <- pdat |>
+  dplyr::mutate(across(
+    c(Genre, Text, Region, GenreRedux, DateRedux),
+    factor
+  ))
+
+dplyr::glimpse(pdat)
+levels(pdat$GenreRedux)
+levels(pdat$DateRedux)
+
+```
+
+mutate - change sth.
+
+df\[1,3\] - row 1, column 3
+
+df\[1:5, 3:6\] - row 1 to 5, column 3 to 6
+
+df\[c(1,3), c(2,4)\] - row 1 and 3, column 2 and 4
+
+```{r}
+pdat |>
+  dplyr::filter(Date > 1800) |>
+  dplyr::filter(Date < 1900) |>
+  readr::write_csv(here::here("output", "pdat_19c.csv"))
+
+pdat |>
+  dplyr::filter(Date > 1800) |>
+  dplyr::filter(Date < 1900) -> pdat_19c
+
+str(pdat_19c)
+  readr::write_csv(pdat_19c, here::here("output", "pdat_19c.csv"))
+```
+
+recap so far:
+
+1.  load data
+2.  save data
+3.  filter
+4.  select
+5.  mutate - create new columns/rows
+6.  group
+7.  summarise

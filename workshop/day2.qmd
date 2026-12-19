@@ -153,8 +153,7 @@ transcript <- c(
 # Trim whitespace and uppercase the speaker tag
 cleaned <- transcript |>
   str_trim() |>
-  str_to_upper() |>
-  ___
+  str_to_upper()
 
 # Split into speaker and utterance on the colon-space separator
 # Result: a tibble with columns `speaker` and `utterance`
@@ -231,7 +230,7 @@ str_replace_all(text, "[a-z.]+@[a-z.]+\\.[a-z]+", "[EMAIL]")
 str_count(text, "\\d+")
 ```
 
-### A tip: use regex101.com
+### A tip: use regex101.com 
 
 Paste any text and any pattern at <https://regex101.com/> and watch it highlight matches in real time. Use the ECMAScript flavour — close enough to R's for teaching. This is faster than reading documentation.
 
@@ -667,6 +666,140 @@ See **Solution 6.1** at the bottom.
 
 ---
 
+---
+
+## §7. Part-of-speech tagging
+
+Thirty-five minutes. You'll annotate Alice with grammatical categories and extract patterns that would be hard to find by surface form alone.
+
+### What POS tagging is
+
+A **part-of-speech (POS) tag** labels each token with its grammatical category: NOUN, VERB, ADJ, ADV, DET, PRON, and so on. Once you know the tag, you can:
+
+- Count how many nouns, verbs, or adjectives a text contains
+- Extract all adjectives, or all adjective-noun pairs — a step closer to meaning than bare word lists
+- Compare writing styles (nominal vs verbal register; density of modifiers)
+
+We'll use `udpipe`, which wraps pre-trained neural models for 60+ languages, all built on the Universal Dependencies annotation scheme.
+
+### Install and load the model
+
+Add `udpipe` to your installed packages if not already there:
+
+```{r install-udpipe, eval=FALSE}
+install.packages("udpipe")
+```
+
+Load the library and download the English model. The model is ~60 MB and downloads from a server the first time — subsequent sessions load from disk instantly.
+
+```{r udpipe-model}
+library(udpipe)
+
+model_dir <- here::here("models")
+dir.create(model_dir, showWarnings = FALSE)
+
+m_eng <- udpipe::udpipe_download_model(
+  language  = "english-ewt",
+  model_dir = model_dir
+)
+
+m <- udpipe::udpipe_load_model(file = m_eng$file_model)
+```
+
+**In-class note**: if 30+ laptops try to download the model at once the wifi suffers. If the model is on the USB stick, copy it into `models/` and load directly instead:
+
+```{r udpipe-load-local, eval=FALSE}
+m <- udpipe::udpipe_load_model(
+  file = here::here("models", "english-ewt-ud-2.5-191206.udpipe")
+)
+```
+
+### Annotate Alice
+
+Annotate the opening ~200 lines — fast enough to run in class, and case-preserved so proper nouns tag correctly:
+
+```{r udpipe-annotate}
+alice_sample <- paste(alice_raw[1:200], collapse = " ")
+
+alice_annotated <- udpipe::udpipe_annotate(m, x = alice_sample) |>
+  as.data.frame()
+
+nrow(alice_annotated)
+head(alice_annotated[, c("token", "lemma", "upos", "xpos")], 15)
+```
+
+Each row is one token with:
+
+- `token` — the word as it appears
+- `lemma` — the base form (e.g. "going" → "go")
+- `upos` — Universal POS tag (NOUN, VERB, ADJ, …)
+- `xpos` — language-specific detailed tag (NN, VBD, …)
+
+### POS distribution
+
+How much of each category?
+
+```{r pos-distribution}
+pos_counts <- alice_annotated |>
+  dplyr::count(upos, sort = TRUE)
+
+pos_counts
+```
+
+The ratio of NOUN to VERB is a stylistic signature — academic prose is nominal (noun-heavy), fiction is more verbal. Alice's opening is verb-heavy because the narrative is in motion.
+
+### Extract all adjectives
+
+```{r extract-adj}
+top_adj <- alice_annotated |>
+  dplyr::filter(upos == "ADJ") |>
+  dplyr::count(lemma, sort = TRUE) |>
+  head(15)
+
+top_adj
+```
+
+### Adjective-noun pairs
+
+An adjective immediately followed by a noun is a step closer to meaning than either word alone — "little girl", "white rabbit", "poor Alice".
+
+```{r adj-noun}
+adj_noun <- alice_annotated |>
+  dplyr::group_by(doc_id, sentence_id) |>
+  dplyr::mutate(
+    next_upos  = dplyr::lead(upos),
+    next_token = dplyr::lead(token)
+  ) |>
+  dplyr::ungroup() |>
+  dplyr::filter(upos == "ADJ" & next_upos == "NOUN") |>
+  dplyr::mutate(pair = paste(tolower(token), tolower(next_token))) |>
+  dplyr::count(pair, sort = TRUE)
+
+head(adj_noun, 15)
+```
+
+The descriptive priorities of the opening emerge from the pair list.
+
+### Exercise 7.1 — top lemmas of a POS category
+
+Pick a POS category (NOUN, VERB, ADV, PROPN, ADJ) and find the 15 most frequent lemmas of that category in the sample.
+
+```{r ex-7-1, eval=FALSE}
+my_pos <- "___"  # e.g. "VERB", "NOUN", "ADV", "PROPN"
+
+my_words <- alice_annotated |>
+  dplyr::filter(upos == ___) |>
+  dplyr::count(lemma, sort = TRUE) |>
+  head(___)
+
+my_words
+```
+
+See **Solution 7.1** at the bottom.
+
+
+---
+
 ## What you built today
 
 - Cleaned a transcript with `stringr`
@@ -675,6 +808,7 @@ See **Solution 6.1** at the bottom.
 - Produced a KWIC concordance and sorted it to reveal patterns
 - Built a frequency list and dispersion plot
 - Visualised collocation as a network
+- Annotated Alice with part-of-speech tags and extracted adjective-noun pairs using udpipe
 
 That's a corpus linguistics pipeline. The methods generalise directly to your own data.
 
@@ -841,6 +975,21 @@ textplot_network(my_fcm, min_freq = 0.5, edge_alpha = 0.5)
 **What to look for:** The network should show "rabbit" connected to its semantic neighbours. For "rabbit", you'd expect to see "white", "little", "house", "hole", "mr", and action verbs — the lexical environment of the White Rabbit character.
 
 The `filter(word != target)` line drops the target word from its own collocate list — otherwise the strongest self-co-occurrence would always dominate. Change the value of `target` at the top and the rest of the pipeline follows automatically.
+
+## Solution 7.1 — top lemmas of a POS category
+
+```{r sol-7-1}
+my_pos <- "VERB"
+
+my_words <- alice_annotated |>
+  dplyr::filter(upos == my_pos) |>
+  dplyr::count(lemma, sort = TRUE) |>
+  head(15)
+
+my_words
+```
+
+**What to look for:** For VERB in the opening of Alice, expect mental and motion verbs — "say", "go", "think", "see", "come". These carry the narrative. Change `my_pos` to "PROPN" to list the characters that have been introduced so far; to "ADJ" to see the descriptive priorities.
 
 ---
 

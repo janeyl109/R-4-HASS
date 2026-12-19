@@ -1,0 +1,53 @@
+---
+title: "day2-training"
+format: html
+editor: visual
+---
+
+## ggplot 2-visualise data
+
+template:
+
+``` r
+ggplot(data = <DATA>, aes(x = <X>, y = <Y>, colour = <GROUP>)) +
+  geom_<TYPE>() +
+  labs(title = "...", x = "...", y = "...") +
+  theme_bw()
+```
+
+use “**+**” instead of “**\|\>**"
+
+bar chart
+
+```{r plot-bar}
+ggplot(data = pdat, aes(x = GenreRedux)) +
+  geom_bar() +
+  theme_bw()
+```
+
+\
+scatter chart
+
+```{r plot-scatter-basic}
+ggplot(data = pdat, aes(x = Date, y = Prepositions)) +
+  geom_point() +
+  theme_bw()
+```
+
+colored scatter chart and with labels
+
+```{r plot-progressive}
+p <- ggplot(data = pdat, aes(x = Date, y = Prepositions))
+
+# Points, coloured by period
+p +
+  geom_point(aes(colour = DateRedux), alpha = 0.6) +
+  theme_bw()
+```
+
+```{r}
+ggplot(data = pdat, aes(x = GenreRedux, y = Prepositions, color = GenreRedux, fill = GenreRedux)) +
+  geom_boxplot(fill = NA) +
+  labs(x = "test", y = "Frequency of Prepositions", title = "My first plot")
+theme_bw()
+```
