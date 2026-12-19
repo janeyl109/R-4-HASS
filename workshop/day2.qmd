@@ -110,6 +110,7 @@ line |> str_trim() |> str_to_lower()
 # Split a sentence into words
 line |>
   str_trim() |>
+  str_squish() |>
   str_split(" ") |>
   unlist()
 ```
@@ -121,7 +122,8 @@ Does a string contain something?
 ```{r str-detect}
 speakers <- c("John Smith", "Jane Doe", "Alice Zhang", "Mohammed-Ali Khan")
 str_detect(speakers, "Smith")
-str_detect(speakers, "-")
+double <- str_detect(speakers, "-")
+speakers[double]
 ```
 
 Pull out what matches:
@@ -132,7 +134,7 @@ emails <- c(
   "or j.smith@lmu.de for admin",
   "no email here"
 )
-str_extract(emails, "[a-z.]+@[a-z.]+")
+str_extract(emails, "[A-Za-z0-9.]+@[A-Za-z0-9.]+")
 ```
 
 That last pattern is a regex — we'll meet those properly in the next section.
@@ -157,13 +159,15 @@ cleaned <- transcript |>
 
 # Split into speaker and utterance on the colon-space separator
 # Result: a tibble with columns `speaker` and `utterance`
-split_pairs <- str_split_fixed(cleaned, ___, n = 2)
+split_pairs <- str_split_fixed(cleaned, ": ", n = 2)
 
 tidy_transcript <- tibble::tibble(
-  speaker   = ___,
-  utterance = ___
-)
-
+  speaker   = split_pairs[,1],
+  utterance = split_pairs[,2]
+) |>
+dplyr::mutate(utterance = str_to_lower(utterance),
+              utterance = str_squish(utterance)) |>
+dplyr::mutate(you = str_detect(utterance, "you"))
 tidy_transcript
 ```
 
@@ -248,16 +252,16 @@ sample <- c(
 )
 
 # 1. Extract all dates in YYYY-MM-DD format
-str_extract_all(sample, "___") |> unlist()
+str_extract_all(sample, "\\d{4,4}-\\d{2,2}-\\d{2,2}") |> unlist()
 
 # 2. Extract all four-digit years (anywhere in the text)
-str_extract_all(sample, "___") |> unlist()
+str_extract_all(sample, "\\b\\d{4}\\b") |> str_trim() |> unlist()
 
 # 3. Extract all phone numbers (digits with optional + and - separators)
-str_extract_all(sample, "___") |> unlist()
+str_extract_all(sample, "\\+\\d{1,3}-\\d{1,3}-\\d{3,4}-\\d{3,4}") |> unlist()
 
 # 4. Replace all email addresses with "[REDACTED]"
-str_replace_all(sample, "___", "[REDACTED]")
+str_replace_all(sample, "[a-z.]+@[a-z.]+\\.[a-z]+", "[REDACTED]")
 ```
 
 See **Solution 2.1** at the bottom.
@@ -365,7 +369,7 @@ One hour. You'll produce a KWIC concordance, apply regex patterns, and sort to s
 ### A simple concordance
 
 ```{r kwic-simple}
-kwic_alice <- kwic(alice_tokens, pattern = "alice", window = 5)
+kwic_alice <- kwic(alice_tokens, pattern = "alice", window = 5)        #window = 5 前后各有5个tokens
 nrow(kwic_alice)
 head(kwic_alice)
 ```
@@ -391,7 +395,16 @@ Without `valuetype = "regex"`, the pattern is interpreted as a "glob" (uses `*` 
 ```{r kwic-phrase}
 kwic_pooralice <- kwic(
   alice_tokens,
-  pattern = phrase("poor alice"),
+  pattern = phrase("poor alice"),               #phrase().  look for more than a single word
+  window = 6
+)
+head(kwic_pooralice)
+```
+```{r kwic-phrase}
+kwic_pooralice <- kwic(
+  alice_tokens,
+  pattern = phrase("get.* up"), 
+  valuetype = "regex",                        #regex     - 全套暗号都认：`\d`、`[a-z]`、`+`
   window = 6
 )
 head(kwic_pooralice)
@@ -420,22 +433,22 @@ The pattern tells you something about dialogue attribution: who said what to who
 Pick a content word of your choice in Alice (something interesting: `queen`, `rabbit`, `tea`, `like`, `white`, `thought`). Fill in the gaps to produce a sorted concordance with its most common right-hand neighbours.
 
 ```{r ex-4-1, eval=FALSE}
-my_target <- "___"
+my_target <- "queen"
 
 # Produce the KWIC concordance
-kwic_mine <- kwic(alice_tokens, pattern = ___, window = 5)
+kwic_mine <- kwic(alice_tokens, pattern = my_target, window = 5)
 nrow(kwic_mine)
 
 # Sort by the first word to the right
 sorted <- kwic_mine |>
   as.data.frame() |>
   dplyr::mutate(R1 = stringr::word(post, 1)) |>
-  dplyr::arrange(___)
+  dplyr::arrange(R1)
 
 # Top 5 words following your target
 sorted |>
-  dplyr::count(___, sort = TRUE) |>
-  head(___)
+  dplyr::count(R1, sort = TRUE) |>
+  head(10)
 ```
 
 See **Solution 4.1** at the bottom.
@@ -485,7 +498,7 @@ freq_nostop |>
   head(15) |>
   ggplot(aes(x = reorder(feature, frequency), y = frequency)) +
   geom_col(fill = "steelblue") +
-  coord_flip() +
+  #coord_flip() +
   labs(
     title = "15 most frequent content words in Alice",
     x     = NULL,
@@ -525,14 +538,14 @@ The Queen of Hearts dominates certain chapters. Pure frequency hides this; dispe
 Fill in the gaps with a word of your choice (something content-ful, with enough occurrences to plot — try `rabbit`, `cat`, `king`, `white`, `tea`).
 
 ```{r ex-5-1, eval=FALSE}
-my_word <- "___"
+my_word <- "king"
 
 dispersion_mine <- data.frame(
   chapter   = seq_along(alice_chapters),
   n_mine    = stringr::str_count(alice_chapters, paste0("\\b", my_word, "\\b")),
   n_words   = stringr::str_count(alice_chapters, "\\S+")
 ) |>
-  dplyr::mutate(per1k = ___ / n_words * 1000) |>
+  dplyr::mutate(per1k = n_mine / n_words * 1000) |>
   dplyr::filter(n_words > 50)
 
 plot_disp <- ggplot(dispersion_mine, aes(x = chapter, y = per1k)) +
@@ -578,7 +591,7 @@ Collocation needs a span — we'll use sentence boundaries:
 alice_sentences <- paste(alice_raw, collapse = " ") |>
   tokenize_sentences() |>
   unlist() |>
-  stringr::str_replace_all("[^[:alnum:] ]", " ") |>
+  stringr::str_replace_all("[^[:alnum:] ]", " ") |>           #remove everything that is no a character or a number (remove punctuation) 
   stringr::str_squish() |>
   tolower()
 
@@ -593,6 +606,8 @@ head(alice_sentences, 3)
 ```{r collocs-fcm}
 alice_fcm <- alice_sentences |>
   tokens() |>
+  tokens_remove(stopwords("english")) |>
+  tokens_select(min_nchar = 2) |>
   dfm() |>
   fcm(tri = FALSE)
 ```
@@ -788,9 +803,9 @@ Pick a POS category (NOUN, VERB, ADV, PROPN, ADJ) and find the 15 most frequent 
 my_pos <- "___"  # e.g. "VERB", "NOUN", "ADV", "PROPN"
 
 my_words <- alice_annotated |>
-  dplyr::filter(upos == ___) |>
+  dplyr::filter(upos == "ADV") |>
   dplyr::count(lemma, sort = TRUE) |>
-  head(___)
+  head(15)
 
 my_words
 ```

@@ -604,12 +604,12 @@ Now commit and push the figure to GitHub (Git tab → stage `figures/preposition
 Fill in the gaps to make a boxplot of preposition frequency by genre, with a custom theme and a saved output.
 
 ```{r ex-5-1, eval=FALSE}
-boxplot <- ggplot(pdat, aes(x = ___, y = ___)) +
-  geom_boxplot() +
+boxplot <- ggplot(pdat, aes(x = Genre, y = Prepositions, color = Genre, fill = Genre)) +
+  geom_boxplot(fill = NA) +
   labs(
-    title   = "___",
-    x       = "___",
-    y       = "___",
+    title   = "Prep by genre",
+    x       = "Genre",
+    y       = "Prepositions",
     caption = "Data: Penn Parsed Corpora of Historical English"
   ) +
   theme_minimal() +
@@ -619,7 +619,7 @@ boxplot
 
 ggsave(
   plot     = boxplot,
-  filename = here::here("figures", "___.png"),
+  filename = here::here("figures", "ex-5-1 prep by genre.png"),
   width    = 7,
   height   = 5,
   dpi      = 300

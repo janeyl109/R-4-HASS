@@ -50,4 +50,63 @@ ggplot(data = pdat, aes(x = GenreRedux, y = Prepositions, color = GenreRedux, fi
   geom_boxplot(fill = NA) +
   labs(x = "test", y = "Frequency of Prepositions", title = "My first plot")
 theme_bw()
+
 ```
+
+```{r plot-with-smooth}
+p +
+  geom_point(aes(colour = DateRedux), alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, colour = "black") +
+  theme_bw()
+```
+
+Full publication-ready version with labels:
+
+```{r plot-full}
+publication_plot <- p +
+  geom_point(aes(colour = DateRedux), size = 2, alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, colour = "black") +
+  labs(
+    title    = "Preposition frequency in English texts, 1500–1913",
+    subtitle = "Each point is one text; line is a linear trend",
+    x        = "Year written",
+    y        = "Relative frequency of prepositions",
+    colour   = "Period"
+  ) +
+  theme_bw()
+
+publication_plot
+```
+
+```{r save-plot}
+dir.create(here::here("figures"), showWarnings = FALSE)
+
+ggsave(
+  plot     = publication_plot,
+  filename = here::here("figures", "prepositions-by-year.png"),
+  width    = 8,
+  height   = 5,
+  dpi      = 300
+)
+```
+
+# string
+
+str_trim() 只去首尾空白
+
+str_squish(x) 去首尾空白 **+ 把中间连续空格压成一个**，清洗文本最常用
+
+`str_pad()`补齐到指定宽度
+
+`str_wrap()`按宽度折行
+
+```{r str-vector}
+speakers <- c("John Smith", "jane DOE", " Alice Zhang ", "Mohammed-Ali Khan")
+str_length(speakers)
+str_to_title(speakers)
+str_squish(speakers)
+```
+
+\[.\*ity\]
+
+\[.\*ness\]
